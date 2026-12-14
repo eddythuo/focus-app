@@ -3,9 +3,11 @@ import './App.css'
 
 const STORAGE_KEY = 'stillroom.timer.v1'
 const PROGRESS_STORAGE_KEY = 'stillroom.progress.v1'
+const SCREEN_TIME_STORAGE_KEY = 'stillroom.screen-time.v1'
 const DEFAULT_MINUTES = 25
 const MIN_MINUTES = 5
 const MAX_MINUTES = 90
+const MAX_DAILY_MINUTES = 24 * 60
 const MINUTE_MS = 60_000
 const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en', { weekday: 'short' })
 const REMINDERS_STORAGE_KEY = 'stillroom.reminders.v1'
@@ -121,6 +123,43 @@ function readProgress() {
   return {
     progress: { days: {} },
     error: 'Your saved progress could not be read. New progress will start fresh.',
+  }
+}
+
+function readScreenTime() {
+  try {
+    const saved = window.localStorage.getItem(SCREEN_TIME_STORAGE_KEY)
+    if (!saved) return { data: { goalMinutes: null, days: {} }, error: '' }
+
+    const data = JSON.parse(saved)
+    const valid =
+      data &&
+      (data.goalMinutes === null ||
+        (Number.isSafeInteger(data.goalMinutes) &&
+          data.goalMinutes > 0 &&
+          data.goalMinutes <= MAX_DAILY_MINUTES)) &&
+      typeof data.days === 'object' &&
+      data.days !== null &&
+      !Array.isArray(data.days) &&
+      Object.entries(data.days).every(
+        ([date, minutes]) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+          Number.isSafeInteger(minutes) &&
+          minutes >= 0 &&
+          minutes <= MAX_DAILY_MINUTES,
+      )
+
+    if (valid) return { data, error: '' }
+  } catch {
+    return {
+      data: { goalMinutes: null, days: {} },
+      error: 'Your saved screen-time data could not be read.',
+    }
+  }
+
+  return {
+    data: { goalMinutes: null, days: {} },
+    error: 'Your saved screen-time data could not be read.',
   }
 }
 
@@ -288,15 +327,21 @@ function App() {
   const [initial] = useState(readTimer)
   const [initialProgress] = useState(readProgress)
   const [initialReminders] = useState(readReminders)
+  const [initialScreenTime] = useState(readScreenTime)
   const [timer, setTimer] = useState(initial.timer)
   const [progressData, setProgressData] = useState(initialProgress.progress)
   const [reminders, setReminders] = useState(initialReminders.reminders)
+  const [screenTimeData, setScreenTimeData] = useState(initialScreenTime.data)
   const [storageError, setStorageError] = useState(initial.error)
   const [progressError, setProgressError] = useState(initialProgress.error)
   const [reminderError, setReminderError] = useState(initialReminders.error)
+  const [screenTimeError, setScreenTimeError] = useState(initialScreenTime.error)
   const [reminderFormError, setReminderFormError] = useState('')
+  const [screenTimeFormError, setScreenTimeFormError] = useState('')
   const [now, setNow] = useState(Date.now)
   const [reminderNow, setReminderNow] = useState(Date.now)
+  const today = new Date(reminderNow)
+  const todayKey = localDateKey(today)
   const [activeTab, setActiveTab] = useState('home')
   const [editingReminderId, setEditingReminderId] = useState(null)
   const [reminderForm, setReminderForm] = useState({
@@ -304,6 +349,13 @@ function App() {
     time: '09:00',
     days: [],
   })
+  const [goalInput, setGoalInput] = useState(
+    initialScreenTime.data.goalMinutes?.toString() ?? '',
+  )
+  const [dailyScreenTimeForm, setDailyScreenTimeForm] = useState(() => ({
+    dateKey: todayKey,
+    value: initialScreenTime.data.days[todayKey]?.toString() ?? '',
+  }))
 
   const durationMs = timer.durationMinutes * MINUTE_MS
   const elapsedMs = Math.min(
@@ -314,8 +366,21 @@ function App() {
   const isRunning = timer.startedAt !== null
   const isComplete = remainingMs === 0
   const progress = elapsedMs / durationMs
-  const today = new Date(now)
-  const todayKey = localDateKey(today)
+  const dailyScreenTimeInput =
+    dailyScreenTimeForm.dateKey === todayKey
+      ? dailyScreenTimeForm.value
+      : screenTimeData.days[todayKey]?.toString() ?? ''
+  const loggedScreenTimeMinutes = screenTimeData.days[todayKey] ?? null
+  const screenTimeStatus =
+    screenTimeData.goalMinutes === null
+      ? 'Set a daily goal to see whether you are under or over.'
+      : loggedScreenTimeMinutes === null
+        ? 'Log today’s screen time to see whether you are under or over.'
+        : loggedScreenTimeMinutes < screenTimeData.goalMinutes
+          ? `You’re under by ${screenTimeData.goalMinutes - loggedScreenTimeMinutes} min today.`
+          : loggedScreenTimeMinutes > screenTimeData.goalMinutes
+            ? `You’re over by ${loggedScreenTimeMinutes - screenTimeData.goalMinutes} min today.`
+            : 'You’re right on your goal today.'
   const reminderDate = new Date(reminderNow)
   const reminderDateKey = localDateKey(reminderDate)
   const reminderTime = `${String(reminderDate.getHours()).padStart(2, '0')}:${String(reminderDate.getMinutes()).padStart(2, '0')}`
@@ -344,6 +409,55 @@ function App() {
     } catch {
       setReminderError('Your reminder changes could not be saved on this device.')
     }
+  }
+
+  function saveScreenTime(nextData) {
+    setScreenTimeData(nextData)
+    try {
+      window.localStorage.setItem(SCREEN_TIME_STORAGE_KEY, JSON.stringify(nextData))
+      setScreenTimeError('')
+    } catch {
+      setScreenTimeError('Your screen-time changes could not be saved on this device.')
+    }
+  }
+
+  function handleGoalSubmit(event) {
+    event.preventDefault()
+    const goalMinutes = Number(goalInput)
+
+    if (
+      goalInput.trim() === '' ||
+      !Number.isSafeInteger(goalMinutes) ||
+      goalMinutes < 1 ||
+      goalMinutes > MAX_DAILY_MINUTES
+    ) {
+      setScreenTimeFormError('Enter a daily goal between 1 and 1440 minutes.')
+      return
+    }
+
+    setScreenTimeFormError('')
+    saveScreenTime({ ...screenTimeData, goalMinutes })
+  }
+
+  function handleDailyScreenTimeSubmit(event) {
+    event.preventDefault()
+    const minutes = Number(dailyScreenTimeInput)
+
+    if (
+      dailyScreenTimeInput.trim() === '' ||
+      !Number.isSafeInteger(minutes) ||
+      minutes < 0 ||
+      minutes > MAX_DAILY_MINUTES
+    ) {
+      setScreenTimeFormError('Enter today’s screen time between 0 and 1440 minutes.')
+      return
+    }
+
+    setScreenTimeFormError('')
+    saveScreenTime({
+      ...screenTimeData,
+      days: { ...screenTimeData.days, [todayKey]: minutes },
+    })
   }
 
   const recordCompletedSession = useCallback((minutes) => {
@@ -782,6 +896,64 @@ function App() {
           <p className="eyebrow">SMALL MOMENTS ADD UP</p>
           <h1 id="stats-title">Your rhythm.</h1>
           <ProgressPanel days={progressData.days} todayKey={todayKey} />
+          <section className="screen-time-panel" aria-labelledby="screen-time-title">
+            <div className="progress-heading">
+              <h2 id="screen-time-title">Daily screen time</h2>
+              <span>Manual log</span>
+            </div>
+            <p className="screen-time-note">
+              Stillroom does not track device usage. Enter your own daily total.
+            </p>
+            <p className="screen-time-status" role="status">{screenTimeStatus}</p>
+            <form className="screen-time-form" onSubmit={handleGoalSubmit}>
+              <label className="screen-time-field">
+                <span>Daily goal (minutes)</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  max={MAX_DAILY_MINUTES}
+                  step="1"
+                  value={goalInput}
+                  required
+                  onChange={(event) => {
+                    setGoalInput(event.target.value)
+                    setScreenTimeFormError('')
+                  }}
+                />
+              </label>
+              <button className="primary-button screen-time-save-button" type="submit">
+                Save goal
+              </button>
+            </form>
+            <form className="screen-time-form" onSubmit={handleDailyScreenTimeSubmit}>
+              <label className="screen-time-field">
+                <span>Today’s total (minutes)</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  max={MAX_DAILY_MINUTES}
+                  step="1"
+                  value={dailyScreenTimeInput}
+                  required
+                  onChange={(event) => {
+                    setDailyScreenTimeForm({ dateKey: todayKey, value: event.target.value })
+                    setScreenTimeFormError('')
+                  }}
+                />
+              </label>
+              <button className="primary-button screen-time-save-button" type="submit">
+                Save today’s time
+              </button>
+            </form>
+            {screenTimeFormError && (
+              <p className="form-error" role="alert">{screenTimeFormError}</p>
+            )}
+            {screenTimeError && (
+              <p className="form-error" role="alert">{screenTimeError}</p>
+            )}
+          </section>
         </section>
       )}
 
@@ -794,17 +966,23 @@ function App() {
               <SparkIcon className="placeholder-spark" />
             </span>
             <h2>More ways to make it yours</h2>
-            <p>The manual daily screen-time goal and other settings are still to come.</p>
+            <p>More ways to make it yours will be available here in future updates.</p>
           </div>
         </section>
       )}
 
-      {(storageError || progressError || (reminderError && activeTab !== 'schedule')) && (
+      {(storageError ||
+        progressError ||
+        (reminderError && activeTab !== 'schedule') ||
+        (screenTimeError && activeTab !== 'stats')) && (
         <div className="app-errors" role="status">
           {storageError && <p className="storage-message">{storageError}</p>}
           {progressError && <p className="storage-message">{progressError}</p>}
           {reminderError && activeTab !== 'schedule' && (
             <p className="storage-message">{reminderError}</p>
+          )}
+          {screenTimeError && activeTab !== 'stats' && (
+            <p className="storage-message">{screenTimeError}</p>
           )}
         </div>
       )}

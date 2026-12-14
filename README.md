@@ -54,4 +54,6 @@ In the repository, open **Settings → Pages** and set **Build and deployment
 `id-token: write` permissions to publish the build.
 
 Bottom navigation is available for Home, Schedule, Stats, and Settings. Stats
-shows focus progress. Manual daily screen-time goals are still planned.
+shows focus progress and lets you set a daily screen-time goal and manually
+log your daily total. Stillroom does not track device screen time
+automatically.

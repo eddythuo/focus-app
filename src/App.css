@@ -353,7 +353,8 @@
   font-weight: 500;
 }
 
-.reminder-field {
+.reminder-field,
+.screen-time-field {
   margin-top: 13px;
   display: flex;
   flex-direction: column;
@@ -363,7 +364,8 @@
   font-weight: 600;
 }
 
-.reminder-field input {
+.reminder-field input,
+.screen-time-field input {
   width: 100%;
   min-height: 48px;
   padding: 10px 12px;
@@ -377,6 +379,7 @@
 }
 
 .reminder-field input:focus-visible,
+.screen-time-field input:focus-visible,
 .day-option input:focus-visible,
 .reminder-item-actions button:focus-visible,
 .reminder-start-button:focus-visible,
@@ -606,6 +609,43 @@
 
 .stats-screen .progress-panel {
   margin-top: 25px;
+}
+
+.screen-time-panel {
+  margin-top: 14px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.screen-time-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.screen-time-status {
+  margin: 14px 0 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f1f0e9;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.screen-time-form + .screen-time-form {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.screen-time-save-button {
+  min-height: 46px;
+  margin-top: 10px;
+  border-radius: 12px;
 }
 
 .app-errors {
