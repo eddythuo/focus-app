@@ -1,11 +1,136 @@
-import { useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 import './App.css'
 
 const STORAGE_KEY = 'stillroom.timer.v1'
+const PROGRESS_STORAGE_KEY = 'stillroom.progress.v1'
 const DEFAULT_MINUTES = 25
 const MIN_MINUTES = 5
 const MAX_MINUTES = 90
 const MINUTE_MS = 60_000
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en', { weekday: 'short' })
+
+function localDateKey(date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function readProgress() {
+  try {
+    const saved = window.localStorage.getItem(PROGRESS_STORAGE_KEY)
+    if (!saved) return { progress: { days: {} }, error: '' }
+
+    const progress = JSON.parse(saved)
+    const valid =
+      progress &&
+      typeof progress.days === 'object' &&
+      progress.days !== null &&
+      !Array.isArray(progress.days) &&
+      Object.entries(progress.days).every(
+        ([date, minutes]) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+          Number.isSafeInteger(minutes) &&
+          minutes >= 0,
+      )
+
+    if (valid) return { progress, error: '' }
+  } catch {
+    return {
+      progress: { days: {} },
+      error: 'Your saved progress could not be read. New progress will start fresh.',
+    }
+  }
+
+  return {
+    progress: { days: {} },
+    error: 'Your saved progress could not be read. New progress will start fresh.',
+  }
+}
+
+function getCurrentStreak(days, today) {
+  const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  if (!days[localDateKey(cursor)]) cursor.setDate(cursor.getDate() - 1)
+
+  let streak = 0
+  while (days[localDateKey(cursor)]) {
+    streak += 1
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  return streak
+}
+
+function getWeek(days, today) {
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
+
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index)
+    const key = localDateKey(date)
+    return {
+      key,
+      label: WEEKDAY_FORMAT.format(date),
+      minutes: days[key] ?? 0,
+      isToday: key === localDateKey(today),
+    }
+  })
+}
+
+const ProgressPanel = memo(function ProgressPanel({ days, todayKey }) {
+  const [year, month, dayOfMonth] = todayKey.split('-').map(Number)
+  const today = new Date(year, month - 1, dayOfMonth)
+  const weeklyDays = getWeek(days, today)
+  const weeklyMinutes = weeklyDays.reduce((total, day) => total + day.minutes, 0)
+  const bestWeekDay = Math.max(0, ...weeklyDays.map((day) => day.minutes))
+  const totalXp = Object.values(days).reduce((total, minutes) => total + minutes, 0)
+  const currentStreak = getCurrentStreak(days, today)
+
+  return (
+    <section className="progress-panel" aria-label="Your focus progress">
+      <div className="progress-heading">
+        <h2>Your progress</h2>
+        <span>This week</span>
+      </div>
+      <div className="progress-summary">
+        <article className="progress-stat">
+          <span className="stat-number">{currentStreak}</span>
+          <span className="stat-label">Day streak</span>
+        </article>
+        <article className="progress-stat">
+          <span className="stat-number">{totalXp.toLocaleString()} <small>XP</small></span>
+          <span className="stat-label">Total earned</span>
+        </article>
+      </div>
+      <div className="weekly-heading">
+        <span><strong>{weeklyMinutes}</strong> focus min</span>
+        <span>1 XP per completed minute</span>
+      </div>
+      <div
+        className="week-chart"
+        role="img"
+        aria-label={`This week: ${weeklyMinutes} focus minutes. ${weeklyDays.map((weekDay) => `${weekDay.label}: ${weekDay.minutes} minutes`).join(', ')}`}
+      >
+        {weeklyDays.map((weekDay) => (
+          <div className="week-day" key={weekDay.key}>
+            <div className="week-bar-track">
+              <span
+                className={`week-bar${weekDay.isToday ? ' is-today' : ''}`}
+                style={{
+                  height: bestWeekDay
+                    ? `${Math.max(8, (weekDay.minutes / bestWeekDay) * 100)}%`
+                    : '4%',
+                }}
+              />
+            </div>
+            <span className={`week-label${weekDay.isToday ? ' is-today' : ''}`}>
+              {weekDay.label}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+})
 
 function readTimer() {
   try {
@@ -50,8 +175,11 @@ function formatTime(milliseconds) {
 
 function App() {
   const [initial] = useState(readTimer)
+  const [initialProgress] = useState(readProgress)
   const [timer, setTimer] = useState(initial.timer)
+  const [progressData, setProgressData] = useState(initialProgress.progress)
   const [storageError, setStorageError] = useState(initial.error)
+  const [progressError, setProgressError] = useState(initialProgress.error)
   const [now, setNow] = useState(Date.now)
 
   const durationMs = timer.durationMinutes * MINUTE_MS
@@ -63,6 +191,8 @@ function App() {
   const isRunning = timer.startedAt !== null
   const isComplete = remainingMs === 0
   const progress = elapsedMs / durationMs
+  const today = new Date(now)
+  const todayKey = localDateKey(today)
 
   function saveTimer(nextTimer) {
     setTimer(nextTimer)
@@ -73,6 +203,22 @@ function App() {
       setStorageError('Timer changes could not be saved on this device.')
     }
   }
+
+  const recordCompletedSession = useCallback((minutes) => {
+    const dateKey = localDateKey(new Date())
+    const days = {
+      ...progressData.days,
+      [dateKey]: (progressData.days[dateKey] ?? 0) + minutes,
+    }
+    const nextProgress = { days }
+    setProgressData(nextProgress)
+    try {
+      window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(nextProgress))
+      setProgressError('')
+    } catch {
+      setProgressError('Your completed session could not be saved to progress.')
+    }
+  }, [progressData])
 
   useEffect(() => {
     if (!isRunning) return undefined
@@ -97,6 +243,7 @@ function App() {
         Math.max(0, Date.now() - timer.startedAt),
     )
     const timeoutId = window.setTimeout(() => {
+      recordCompletedSession(timer.durationMinutes)
       saveTimer({
         ...timer,
         elapsedMs: timer.durationMinutes * MINUTE_MS,
@@ -105,7 +252,7 @@ function App() {
     }, remaining)
 
     return () => window.clearTimeout(timeoutId)
-  }, [isRunning, timer])
+  }, [isRunning, recordCompletedSession, timer])
 
   function startTimer() {
     saveTimer({
@@ -152,7 +299,7 @@ function App() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Stillroom home">
+        <a className="brand" href={import.meta.env.BASE_URL} aria-label="Stillroom home">
           <span className="brand-mark" aria-hidden="true">
             <span />
           </span>
@@ -243,12 +390,15 @@ function App() {
           </div>
         </div>
 
+        <ProgressPanel days={progressData.days} todayKey={todayKey} />
+
         <p className="gentle-note">
           Your timer keeps its place if you step away.
           <span> Stillroom can’t block other apps or promise alerts while closed.</span>
         </p>
 
         {storageError && <p className="storage-message" role="status">{storageError}</p>}
+        {progressError && <p className="storage-message" role="status">{progressError}</p>}
       </section>
 
       <footer className="bottom-note">

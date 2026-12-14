@@ -18,6 +18,15 @@ caches the app shell for offline reloads and caches fingerprinted JavaScript
 and CSS assets for repeat visits. The timer only refreshes its clock while a
 session is running, once per second; elapsed time still comes from timestamps.
 
+## Focus progress
+
+Completed focus sessions add their duration in minutes to local progress and
+earn one XP per completed minute. The streak counts consecutive local calendar
+days with completed focus, continuing from yesterday if no session has been
+completed today. The weekly chart shows focused minutes from Monday through
+Sunday in the device's local time zone. Paused, reset, or incomplete sessions
+do not earn XP or count toward a streak.
+
 ## Run locally
 
 ```sh
@@ -25,5 +34,17 @@ npm install
 npm run dev
 ```
 
-The timer is the first increment. Streaks and progress, in-app reminders, and
-manual screen-time goals will be added in separate steps.
+## Deploy to GitHub Pages
+
+The GitHub Actions workflow builds and deploys this project when changes are
+pushed to `master`. The Vite base path is `/focus-app/`, matching the
+`eddythuo/focus-app` project site:
+
+`https://eddythuo.github.io/focus-app/`
+
+In the repository, open **Settings → Pages** and set **Build and deployment
+→ Source** to **GitHub Actions**. The workflow needs `pages: write` and
+`id-token: write` permissions to publish the build.
+
+The focus timer and progress tracking are implemented. In-app scheduled
+reminders and manual screen-time goals are planned next.

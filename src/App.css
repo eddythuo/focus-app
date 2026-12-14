@@ -269,6 +269,128 @@
   cursor: pointer;
 }
 
+.progress-panel {
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.progress-heading,
+.weekly-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.progress-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.progress-heading > span,
+.weekly-heading > span:last-child {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.progress-summary {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.progress-stat {
+  min-height: 73px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 13px;
+  background: #f7f6f0;
+}
+
+.stat-number {
+  color: var(--ink);
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.stat-number small {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.weekly-heading {
+  margin-top: 18px;
+}
+
+.weekly-heading strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.week-chart {
+  height: 82px;
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.week-day {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.week-bar-track {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #f1f0e9;
+}
+
+.week-bar {
+  width: 100%;
+  border-radius: 6px;
+  background: #aab4a0;
+  transition: height 200ms ease;
+}
+
+.week-bar.is-today {
+  background: var(--green);
+}
+
+.week-label {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.week-label.is-today {
+  color: var(--green);
+  font-weight: 700;
+}
+
 .gentle-note {
   max-width: 340px;
   margin: 18px auto 0;

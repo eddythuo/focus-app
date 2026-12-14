@@ -1,10 +1,11 @@
-const CACHE_NAME = 'stillroom-shell-v1'
+const CACHE_NAME = 'stillroom-shell-v2'
 const CACHE_PREFIX = 'stillroom-shell-'
+const APP_BASE = new URL(self.registration.scope).pathname
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     Promise.all([
-      caches.open(CACHE_NAME).then((cache) => cache.addAll(['/'])),
+      caches.open(CACHE_NAME).then((cache) => cache.addAll([APP_BASE])),
       self.skipWaiting(),
     ]),
   )
@@ -37,17 +38,21 @@ self.addEventListener('fetch', (event) => {
         const cache = await caches.open(CACHE_NAME)
         try {
           const response = await fetch(request)
-          if (response.ok) await cache.put('/', response.clone())
+          if (response.ok) await cache.put(APP_BASE, response.clone())
           return response
         } catch {
-          return (await cache.match(request)) ?? (await cache.match('/')) ?? Response.error()
+          return (
+            (await cache.match(request)) ??
+            (await cache.match(APP_BASE)) ??
+            Response.error()
+          )
         }
       })(),
     )
     return
   }
 
-  if (url.pathname.startsWith('/assets/')) {
+  if (url.pathname.startsWith(`${APP_BASE}assets/`)) {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_NAME)
