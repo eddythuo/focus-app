@@ -1,16 +1,29 @@
-# React + Vite
+# Stillroom
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Stillroom is a mobile-first focus app, designed for Safari on iPhone.
 
-Currently, two official plugins are available:
+## Current feature
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The focus timer supports 5 to 90 minute sessions, pause/resume, and reset. Its
+session length and timestamps are saved in localStorage. Remaining time is
+calculated from the saved start time, so it catches up after Safari suspends
+the page while the screen is locked.
 
-## React Compiler
+Safari cannot use this timer to block other apps, and a web page cannot
+guarantee an alert while it is closed. The timer currently runs without
+background notifications.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The production app includes a web manifest and a small service worker. It
+caches the app shell for offline reloads and caches fingerprinted JavaScript
+and CSS assets for repeat visits. The timer only refreshes its clock while a
+session is running, once per second; elapsed time still comes from timestamps.
 
-## Expanding the Oxlint configuration
+## Run locally
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+```sh
+npm install
+npm run dev
+```
+
+The timer is the first increment. Streaks and progress, in-app reminders, and
+manual screen-time goals will be added in separate steps.
