@@ -328,6 +328,282 @@
   line-height: 1.55;
 }
 
+.schedule-note {
+  max-width: 340px;
+  margin: 12px auto 22px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.reminder-form {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.reminder-form h2,
+.reminder-list > h2 {
+  margin: 0 0 16px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.reminder-field {
+  margin-top: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.reminder-field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fffefa;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.reminder-field input:focus-visible,
+.day-option input:focus-visible,
+.reminder-item-actions button:focus-visible,
+.reminder-start-button:focus-visible,
+.reminder-dismiss-button:focus-visible {
+  outline: 3px solid #d5a35b;
+  outline-offset: 2px;
+}
+
+.day-picker {
+  min-width: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.day-picker legend {
+  margin-bottom: 9px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.day-options {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.day-option {
+  min-width: 0;
+  position: relative;
+}
+
+.day-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.day-option span {
+  min-height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.day-option input:checked + span {
+  border-color: var(--green);
+  background: #eef1eb;
+  color: var(--green-dark);
+  font-weight: 700;
+}
+
+.day-option input:focus-visible + span {
+  outline: 3px solid #d5a35b;
+  outline-offset: 2px;
+}
+
+.form-error {
+  margin: 12px 0 0;
+  color: #9c4a3e;
+  font-size: 12px;
+}
+
+.reminder-form-actions {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.reminder-form-actions .primary-button {
+  min-height: 48px;
+  border-radius: 12px;
+}
+
+.reminder-list {
+  margin-top: 26px;
+}
+
+.reminder-list > h2 {
+  margin-bottom: 12px;
+}
+
+.empty-reminders {
+  padding: 18px 16px;
+  border: 1px dashed #d9d7cd;
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.reminder-item {
+  margin-top: 9px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--card);
+}
+
+.reminder-item-copy {
+  min-width: 0;
+}
+
+.reminder-item-copy h3 {
+  overflow: hidden;
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.reminder-item-copy p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.reminder-item-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.reminder-item-actions button {
+  min-height: 40px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--green-dark);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reminder-item-actions .delete-reminder-button {
+  color: #9c4a3e;
+}
+
+.due-reminders {
+  margin-top: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.due-reminder {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #d8dfd3;
+  border-radius: 17px;
+  background: #eef1eb;
+}
+
+.due-reminder-copy {
+  min-width: 0;
+}
+
+.due-reminder-label {
+  color: var(--green);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+}
+
+.due-reminder-copy h2 {
+  overflow: hidden;
+  margin: 4px 0 2px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.due-reminder-copy p {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.due-reminder-actions {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.reminder-start-button,
+.reminder-dismiss-button {
+  min-height: 38px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reminder-start-button {
+  background: var(--green);
+  color: #fffdf7;
+}
+
+.reminder-dismiss-button {
+  background: transparent;
+  color: var(--muted);
+}
+
 .stats-screen .progress-panel {
   margin-top: 25px;
 }

@@ -8,12 +8,82 @@ const MIN_MINUTES = 5
 const MAX_MINUTES = 90
 const MINUTE_MS = 60_000
 const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en', { weekday: 'short' })
+const REMINDERS_STORAGE_KEY = 'stillroom.reminders.v1'
 const TABS = [
   { id: 'home', label: 'Home' },
   { id: 'schedule', label: 'Schedule' },
   { id: 'stats', label: 'Stats' },
   { id: 'settings', label: 'Settings' },
 ]
+const DAYS_OF_WEEK = [
+  { value: 1, label: 'Monday', short: 'Mon' },
+  { value: 2, label: 'Tuesday', short: 'Tue' },
+  { value: 3, label: 'Wednesday', short: 'Wed' },
+  { value: 4, label: 'Thursday', short: 'Thu' },
+  { value: 5, label: 'Friday', short: 'Fri' },
+  { value: 6, label: 'Saturday', short: 'Sat' },
+  { value: 0, label: 'Sunday', short: 'Sun' },
+]
+
+function isReminderValid(reminder) {
+  return (
+    reminder &&
+    typeof reminder.id === 'string' &&
+    reminder.id.length > 0 &&
+    typeof reminder.title === 'string' &&
+    reminder.title.trim().length > 0 &&
+    reminder.title.length <= 60 &&
+    Array.isArray(reminder.days) &&
+    reminder.days.length > 0 &&
+    new Set(reminder.days).size === reminder.days.length &&
+    reminder.days.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) &&
+    typeof reminder.time === 'string' &&
+    /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(reminder.time) &&
+    (reminder.lastDismissedOn == null ||
+      (typeof reminder.lastDismissedOn === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(reminder.lastDismissedOn)))
+  )
+}
+
+function readReminders() {
+  try {
+    const saved = window.localStorage.getItem(REMINDERS_STORAGE_KEY)
+    if (!saved) return { reminders: [], error: '' }
+
+    const reminders = JSON.parse(saved)
+    if (Array.isArray(reminders) && reminders.every(isReminderValid)) {
+      return { reminders, error: '' }
+    }
+  } catch {
+    return {
+      reminders: [],
+      error: 'Your saved reminders could not be read.',
+    }
+  }
+
+  return { reminders: [], error: 'Your saved reminders could not be read.' }
+}
+
+function formatReminderTime(time) {
+  const [hours, minutes] = time.split(':').map(Number)
+  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
+
+function formatReminderDays(days) {
+  if (days.length === DAYS_OF_WEEK.length) return 'Every day'
+  return DAYS_OF_WEEK
+    .filter((day) => days.includes(day.value))
+    .map((day) => day.short)
+    .join(', ')
+}
+
+function createReminderId() {
+  return globalThis.crypto?.randomUUID?.() ??
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+}
 
 function localDateKey(date) {
   const year = date.getFullYear()
@@ -217,12 +287,23 @@ function formatTime(milliseconds) {
 function App() {
   const [initial] = useState(readTimer)
   const [initialProgress] = useState(readProgress)
+  const [initialReminders] = useState(readReminders)
   const [timer, setTimer] = useState(initial.timer)
   const [progressData, setProgressData] = useState(initialProgress.progress)
+  const [reminders, setReminders] = useState(initialReminders.reminders)
   const [storageError, setStorageError] = useState(initial.error)
   const [progressError, setProgressError] = useState(initialProgress.error)
+  const [reminderError, setReminderError] = useState(initialReminders.error)
+  const [reminderFormError, setReminderFormError] = useState('')
   const [now, setNow] = useState(Date.now)
+  const [reminderNow, setReminderNow] = useState(Date.now)
   const [activeTab, setActiveTab] = useState('home')
+  const [editingReminderId, setEditingReminderId] = useState(null)
+  const [reminderForm, setReminderForm] = useState({
+    title: 'Focus time',
+    time: '09:00',
+    days: [],
+  })
 
   const durationMs = timer.durationMinutes * MINUTE_MS
   const elapsedMs = Math.min(
@@ -235,6 +316,15 @@ function App() {
   const progress = elapsedMs / durationMs
   const today = new Date(now)
   const todayKey = localDateKey(today)
+  const reminderDate = new Date(reminderNow)
+  const reminderDateKey = localDateKey(reminderDate)
+  const reminderTime = `${String(reminderDate.getHours()).padStart(2, '0')}:${String(reminderDate.getMinutes()).padStart(2, '0')}`
+  const dueReminders = reminders.filter(
+    (reminder) =>
+      reminder.days.includes(reminderDate.getDay()) &&
+      reminder.time <= reminderTime &&
+      reminder.lastDismissedOn !== reminderDateKey,
+  )
 
   function saveTimer(nextTimer) {
     setTimer(nextTimer)
@@ -243,6 +333,16 @@ function App() {
       setStorageError('')
     } catch {
       setStorageError('Timer changes could not be saved on this device.')
+    }
+  }
+
+  function saveReminders(nextReminders) {
+    setReminders(nextReminders)
+    try {
+      window.localStorage.setItem(REMINDERS_STORAGE_KEY, JSON.stringify(nextReminders))
+      setReminderError('')
+    } catch {
+      setReminderError('Your reminder changes could not be saved on this device.')
     }
   }
 
@@ -274,6 +374,17 @@ function App() {
       document.removeEventListener('visibilitychange', updateTime)
     }
   }, [isRunning])
+
+  useEffect(() => {
+    const refreshReminderTime = () => setReminderNow(Date.now())
+    const intervalId = window.setInterval(refreshReminderTime, 15_000)
+    document.addEventListener('visibilitychange', refreshReminderTime)
+
+    return () => {
+      window.clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', refreshReminderTime)
+    }
+  }, [])
 
   useEffect(() => {
     if (!isRunning) return undefined
@@ -330,6 +441,80 @@ function App() {
     })
   }
 
+  function resetReminderForm() {
+    setEditingReminderId(null)
+    setReminderForm({ title: 'Focus time', time: '09:00', days: [] })
+    setReminderFormError('')
+  }
+
+  function toggleReminderDay(day) {
+    setReminderForm((current) => ({
+      ...current,
+      days: current.days.includes(day)
+        ? current.days.filter((selectedDay) => selectedDay !== day)
+        : [...current.days, day],
+    }))
+    setReminderFormError('')
+  }
+
+  function handleReminderSubmit(event) {
+    event.preventDefault()
+    const title = reminderForm.title.trim()
+    const days = [...new Set(reminderForm.days)]
+
+    if (!days.length) {
+      setReminderFormError('Choose at least one day for this reminder.')
+      return
+    }
+
+    if (!title || title.length > 60 || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(reminderForm.time)) {
+      setReminderFormError('Enter a reminder name and a valid time.')
+      return
+    }
+
+    const existing = reminders.find((reminder) => reminder.id === editingReminderId)
+    const nextReminder = {
+      id: existing?.id ?? createReminderId(),
+      title,
+      days,
+      time: reminderForm.time,
+      lastDismissedOn: existing?.lastDismissedOn ?? null,
+    }
+    const nextReminders = existing
+      ? reminders.map((reminder) => (reminder.id === existing.id ? nextReminder : reminder))
+      : [...reminders, nextReminder]
+
+    saveReminders(nextReminders.sort((first, second) => first.time.localeCompare(second.time)))
+    resetReminderForm()
+  }
+
+  function editReminder(reminder) {
+    setEditingReminderId(reminder.id)
+    setReminderForm({
+      title: reminder.title,
+      time: reminder.time,
+      days: [...reminder.days],
+    })
+    setReminderFormError('')
+  }
+
+  function deleteReminder(reminderId) {
+    saveReminders(reminders.filter((reminder) => reminder.id !== reminderId))
+    if (editingReminderId === reminderId) resetReminderForm()
+  }
+
+  function dismissDueReminder(reminderId) {
+    const dateKey = localDateKey(new Date())
+    saveReminders(
+      reminders.map((reminder) =>
+        reminder.id === reminderId
+          ? { ...reminder, lastDismissedOn: dateKey }
+          : reminder,
+      ),
+    )
+    setReminderNow(Date.now())
+  }
+
   const status = isRunning
     ? 'Your time is yours'
     : isComplete
@@ -349,6 +534,44 @@ function App() {
         </a>
         <span className="today-label">YOUR QUIET SPACE</span>
       </header>
+
+      {dueReminders.length > 0 && (
+        <section
+          className="due-reminders"
+          aria-label="Due focus reminders"
+          aria-live="polite"
+        >
+          {dueReminders.map((reminder) => (
+            <article className="due-reminder" key={reminder.id}>
+              <div className="due-reminder-copy">
+                <span className="due-reminder-label">A MOMENT FOR YOU</span>
+                <h2>{reminder.title}</h2>
+                <p>Scheduled for {formatReminderTime(reminder.time)}</p>
+              </div>
+              <div className="due-reminder-actions">
+                <button
+                  className="reminder-start-button"
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('home')
+                    if (!isRunning) startTimer()
+                  }}
+                >
+                  {isRunning ? 'Return to timer' : 'Start focus'}
+                </button>
+                <button
+                  className="reminder-dismiss-button"
+                  type="button"
+                  aria-label={`Dismiss ${reminder.title} reminder for today`}
+                  onClick={() => dismissDueReminder(reminder.id)}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
 
       {activeTab === 'home' && (
         <section className="focus-screen" aria-labelledby="page-title">
@@ -444,11 +667,113 @@ function App() {
         <section className="secondary-screen" aria-labelledby="schedule-title">
           <p className="eyebrow">GENTLE NUDGES</p>
           <h1 id="schedule-title">Schedule</h1>
-          <div className="placeholder-card">
-            <span className="placeholder-mark" aria-hidden="true">◷</span>
-            <h2>Reminders are next</h2>
-            <p>Scheduled focus reminders will be added here in the next step.</p>
-          </div>
+          <p className="schedule-note">
+            Reminders appear here when Stillroom is open. They can’t alert you while the app is closed.
+          </p>
+
+          <form className="reminder-form" onSubmit={handleReminderSubmit}>
+            <h2>{editingReminderId ? 'Edit reminder' : 'Add a reminder'}</h2>
+            <label className="reminder-field">
+              <span>Reminder name</span>
+              <input
+                type="text"
+                value={reminderForm.title}
+                maxLength={60}
+                required
+                onChange={(event) => {
+                  setReminderForm((current) => ({ ...current, title: event.target.value }))
+                  setReminderFormError('')
+                }}
+              />
+            </label>
+            <label className="reminder-field">
+              <span>Time</span>
+              <input
+                type="time"
+                value={reminderForm.time}
+                required
+                onChange={(event) => {
+                  setReminderForm((current) => ({ ...current, time: event.target.value }))
+                  setReminderFormError('')
+                }}
+              />
+            </label>
+            <fieldset className="day-picker">
+              <legend>Repeat on</legend>
+              <div className="day-options">
+                {DAYS_OF_WEEK.map((day) => (
+                  <label className="day-option" key={day.value} title={day.label}>
+                    <input
+                      type="checkbox"
+                      checked={reminderForm.days.includes(day.value)}
+                      onChange={() => toggleReminderDay(day.value)}
+                    />
+                    <span>{day.short}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {reminderFormError && (
+              <p className="form-error" role="alert">{reminderFormError}</p>
+            )}
+            {reminderError && (
+              <p className="form-error" role="status">{reminderError}</p>
+            )}
+            <div className="reminder-form-actions">
+              <button className="primary-button" type="submit">
+                {editingReminderId ? 'Save changes' : 'Add reminder'}
+              </button>
+              {editingReminderId && (
+                <button
+                  className="reset-button"
+                  type="button"
+                  onClick={resetReminderForm}
+                >
+                  Cancel edit
+                </button>
+              )}
+            </div>
+          </form>
+
+          <section className="reminder-list" aria-label="Your scheduled reminders">
+            <h2>Your reminders</h2>
+            {reminders.length === 0 ? (
+              <p className="empty-reminders">No reminders yet. Add one above.</p>
+            ) : (
+              [...reminders]
+                .sort((first, second) => first.time.localeCompare(second.time))
+                .map((reminder) => (
+                  <article className="reminder-item" key={reminder.id}>
+                    <div className="reminder-item-copy">
+                      <h3>{reminder.title}</h3>
+                      <p>
+                        <time dateTime={reminder.time}>
+                          {formatReminderTime(reminder.time)}
+                        </time>
+                        <span aria-hidden="true"> · </span>
+                        {formatReminderDays(reminder.days)}
+                      </p>
+                    </div>
+                    <div className="reminder-item-actions">
+                      <button
+                        type="button"
+                        onClick={() => editReminder(reminder)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="delete-reminder-button"
+                        aria-label={`Delete ${reminder.title} reminder`}
+                        onClick={() => deleteReminder(reminder.id)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </article>
+                ))
+            )}
+          </section>
         </section>
       )}
 
@@ -474,10 +799,13 @@ function App() {
         </section>
       )}
 
-      {(storageError || progressError) && (
+      {(storageError || progressError || (reminderError && activeTab !== 'schedule')) && (
         <div className="app-errors" role="status">
           {storageError && <p className="storage-message">{storageError}</p>}
           {progressError && <p className="storage-message">{progressError}</p>}
+          {reminderError && activeTab !== 'schedule' && (
+            <p className="storage-message">{reminderError}</p>
+          )}
         </div>
       )}
 

@@ -27,6 +27,13 @@ completed today. The weekly chart shows focused minutes from Monday through
 Sunday in the device's local time zone. Paused, reset, or incomplete sessions
 do not earn XP or count toward a streak.
 
+## Focus reminders
+
+Create, edit, and delete recurring reminders by weekday and local time.
+Reminders become due in the app when their scheduled time passes and remain
+visible until dismissed for that day. They are in-app only; there are no
+operating-system notifications, and nothing alerts while the app is closed.
+
 ## Run locally
 
 ```sh
@@ -47,5 +54,4 @@ In the repository, open **Settings → Pages** and set **Build and deployment
 `id-token: write` permissions to publish the build.
 
 Bottom navigation is available for Home, Schedule, Stats, and Settings. Stats
-shows focus progress; scheduled reminders and manual screen-time goals are
-still planned.
+shows focus progress. Manual daily screen-time goals are still planned.
