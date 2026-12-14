@@ -8,6 +8,12 @@ const MIN_MINUTES = 5
 const MAX_MINUTES = 90
 const MINUTE_MS = 60_000
 const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en', { weekday: 'short' })
+const TABS = [
+  { id: 'home', label: 'Home' },
+  { id: 'schedule', label: 'Schedule' },
+  { id: 'stats', label: 'Stats' },
+  { id: 'settings', label: 'Settings' },
+]
 
 function localDateKey(date) {
   const year = date.getFullYear()
@@ -132,6 +138,41 @@ const ProgressPanel = memo(function ProgressPanel({ days, todayKey }) {
   )
 })
 
+function TabIcon({ name }) {
+  const paths = {
+    home: <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />,
+    schedule: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
+    stats: <><path d="M4 20V11M10 20V5M16 20v-7M22 20H2" /></>,
+    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7-.2.1a8 8 0 0 1-1.5.9l-.2.1-.3 1.8h-2.8l-.3-1.8-.2-.1a8 8 0 0 1-1.5-.9l-.2-.1-1.7.7-1.4-2.4 1.4-1.1.1-.2a8 8 0 0 1 0-1.8l-.1-.2-1.4-1.1 1.4-2.4 1.7.7.2-.1a8 8 0 0 1 1.5-.9l.2-.1.3-1.8h2.8l.3 1.8.2.1a8 8 0 0 1 1.5.9l.2.1 1.7-.7 1.4 2.4-1.4 1.1-.1.2a8 8 0 0 1 0 1.8z" /></>,
+  }
+
+  return (
+    <svg
+      className="tab-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[name]}
+    </svg>
+  )
+}
+
+function SparkIcon({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="m8 1 1.7 5.3L15 8l-5.3 1.7L8 15 6.3 9.7 1 8l5.3-1.7L8 1Z"
+      />
+    </svg>
+  )
+}
+
 function readTimer() {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY)
@@ -181,6 +222,7 @@ function App() {
   const [storageError, setStorageError] = useState(initial.error)
   const [progressError, setProgressError] = useState(initialProgress.error)
   const [now, setNow] = useState(Date.now)
+  const [activeTab, setActiveTab] = useState('home')
 
   const durationMs = timer.durationMinutes * MINUTE_MS
   const elapsedMs = Math.min(
@@ -308,103 +350,156 @@ function App() {
         <span className="today-label">YOUR QUIET SPACE</span>
       </header>
 
-      <section className="focus-screen" aria-labelledby="page-title">
-        <div className="intro">
-          <p className="eyebrow">ONE THING AT A TIME</p>
-          <h1 id="page-title">Make room<br />for focus.</h1>
-          <p className="intro-copy">
-            Settle in, take a breath, and give this moment your attention.
-          </p>
-        </div>
+      {activeTab === 'home' && (
+        <section className="focus-screen" aria-labelledby="page-title">
+          <div className="intro">
+            <p className="eyebrow">ONE THING AT A TIME</p>
+            <h1 id="page-title">Make room<br />for focus.</h1>
+            <p className="intro-copy">
+              Settle in, take a breath, and give this moment your attention.
+            </p>
+          </div>
 
-        <div className="timer-card">
-          <p className="timer-status" aria-live="polite">
-            <span className={`status-dot${isRunning ? ' is-running' : ''}`} />
-            {status}
-          </p>
+          <div className="timer-card">
+            <p className="timer-status" aria-live="polite">
+              <span className={`status-dot${isRunning ? ' is-running' : ''}`} />
+              {status}
+            </p>
 
-          <div
-            className="timer-dial"
-            role="timer"
-            aria-label={`${formatTime(remainingMs)} remaining`}
-          >
-            <svg className="dial-svg" viewBox="0 0 240 240" aria-hidden="true">
-              <circle className="dial-track" cx="120" cy="120" r="108" />
-              <circle
-                className="dial-progress"
-                cx="120"
-                cy="120"
-                r="108"
-                style={{
-                  strokeDashoffset: `${2 * Math.PI * 108 * (1 - progress)}`,
-                }}
-              />
-            </svg>
-            <div className="dial-content">
-              <span className="time-readout">{formatTime(remainingMs)}</span>
-              <span className="time-caption">
-                {isComplete ? 'WELL DONE' : 'MINUTES OF CALM'}
-              </span>
+            <div
+              className="timer-dial"
+              role="timer"
+              aria-label={`${formatTime(remainingMs)} remaining`}
+            >
+              <svg className="dial-svg" viewBox="0 0 240 240" aria-hidden="true">
+                <circle className="dial-track" cx="120" cy="120" r="108" />
+                <circle
+                  className="dial-progress"
+                  cx="120"
+                  cy="120"
+                  r="108"
+                  style={{
+                    strokeDashoffset: `${2 * Math.PI * 108 * (1 - progress)}`,
+                  }}
+                />
+              </svg>
+              <div className="dial-content">
+                <span className="time-readout">{formatTime(remainingMs)}</span>
+                <span className="time-caption">
+                  {isComplete ? 'WELL DONE' : 'MINUTES OF CALM'}
+                </span>
+              </div>
+            </div>
+
+            <div className="duration-control" aria-label="Session length">
+              <button
+                className="duration-button"
+                type="button"
+                aria-label="Shorten session by 5 minutes"
+                disabled={isRunning || timer.durationMinutes <= MIN_MINUTES}
+                onClick={() => changeDuration(-5)}
+              >
+                −
+              </button>
+              <span><strong>{timer.durationMinutes}</strong> min session</span>
+              <button
+                className="duration-button"
+                type="button"
+                aria-label="Lengthen session by 5 minutes"
+                disabled={isRunning || timer.durationMinutes >= MAX_MINUTES}
+                onClick={() => changeDuration(5)}
+              >
+                +
+              </button>
+            </div>
+
+            <div className="timer-actions">
+              {isRunning ? (
+                <button className="primary-button" type="button" onClick={pauseTimer}>
+                  <span className="pause-icon" aria-hidden="true" />
+                  Pause session
+                </button>
+              ) : (
+                <button className="primary-button" type="button" onClick={startTimer}>
+                  <span className="play-icon" aria-hidden="true" />
+                  {isComplete ? 'Begin again' : timer.elapsedMs > 0 ? 'Continue session' : 'Begin session'}
+                </button>
+              )}
+              {(timer.elapsedMs > 0 || isComplete) && (
+                <button className="reset-button" type="button" onClick={resetTimer}>
+                  Start over
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="duration-control" aria-label="Session length">
-            <button
-              className="duration-button"
-              type="button"
-              aria-label="Shorten session by 5 minutes"
-              disabled={isRunning || timer.durationMinutes <= MIN_MINUTES}
-              onClick={() => changeDuration(-5)}
-            >
-              −
-            </button>
-            <span><strong>{timer.durationMinutes}</strong> min session</span>
-            <button
-              className="duration-button"
-              type="button"
-              aria-label="Lengthen session by 5 minutes"
-              disabled={isRunning || timer.durationMinutes >= MAX_MINUTES}
-              onClick={() => changeDuration(5)}
-            >
-              +
-            </button>
-          </div>
+          <p className="gentle-note">
+            Your timer keeps its place if you step away.
+            <span> Stillroom can’t block other apps or promise alerts while closed.</span>
+          </p>
+        </section>
+      )}
 
-          <div className="timer-actions">
-            {isRunning ? (
-              <button className="primary-button" type="button" onClick={pauseTimer}>
-                <span className="pause-icon" aria-hidden="true" />
-                Pause session
-              </button>
-            ) : (
-              <button className="primary-button" type="button" onClick={startTimer}>
-                <span className="play-icon" aria-hidden="true" />
-                {isComplete ? 'Begin again' : timer.elapsedMs > 0 ? 'Continue session' : 'Begin session'}
-              </button>
-            )}
-            {(timer.elapsedMs > 0 || isComplete) && (
-              <button className="reset-button" type="button" onClick={resetTimer}>
-                Start over
-              </button>
-            )}
+      {activeTab === 'schedule' && (
+        <section className="secondary-screen" aria-labelledby="schedule-title">
+          <p className="eyebrow">GENTLE NUDGES</p>
+          <h1 id="schedule-title">Schedule</h1>
+          <div className="placeholder-card">
+            <span className="placeholder-mark" aria-hidden="true">◷</span>
+            <h2>Reminders are next</h2>
+            <p>Scheduled focus reminders will be added here in the next step.</p>
           </div>
+        </section>
+      )}
+
+      {activeTab === 'stats' && (
+        <section className="secondary-screen stats-screen" aria-labelledby="stats-title">
+          <p className="eyebrow">SMALL MOMENTS ADD UP</p>
+          <h1 id="stats-title">Your rhythm.</h1>
+          <ProgressPanel days={progressData.days} todayKey={todayKey} />
+        </section>
+      )}
+
+      {activeTab === 'settings' && (
+        <section className="secondary-screen" aria-labelledby="settings-title">
+          <p className="eyebrow">MAKE IT YOURS</p>
+          <h1 id="settings-title">Settings</h1>
+          <div className="placeholder-card">
+            <span className="placeholder-mark">
+              <SparkIcon className="placeholder-spark" />
+            </span>
+            <h2>More ways to make it yours</h2>
+            <p>The manual daily screen-time goal and other settings are still to come.</p>
+          </div>
+        </section>
+      )}
+
+      {(storageError || progressError) && (
+        <div className="app-errors" role="status">
+          {storageError && <p className="storage-message">{storageError}</p>}
+          {progressError && <p className="storage-message">{progressError}</p>}
         </div>
-
-        <ProgressPanel days={progressData.days} todayKey={todayKey} />
-
-        <p className="gentle-note">
-          Your timer keeps its place if you step away.
-          <span> Stillroom can’t block other apps or promise alerts while closed.</span>
-        </p>
-
-        {storageError && <p className="storage-message" role="status">{storageError}</p>}
-        {progressError && <p className="storage-message" role="status">{progressError}</p>}
-      </section>
+      )}
 
       <footer className="bottom-note">
-        <span className="footer-spark" aria-hidden="true">✳</span>
+        <SparkIcon className="footer-spark" />
         <span>Small moments add up.</span>
       </footer>
+
+      <nav className="bottom-tabs" aria-label="Main navigation">
+        {TABS.map((tab) => (
+          <button
+            className={`bottom-tab${activeTab === tab.id ? ' is-active' : ''}`}
+            type="button"
+            key={tab.id}
+            aria-current={activeTab === tab.id ? 'page' : undefined}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            <TabIcon name={tab.id} />
+            <span>{tab.label}</span>
+          </button>
+        ))}
+      </nav>
     </main>
   )
 }

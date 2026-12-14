@@ -46,5 +46,6 @@ In the repository, open **Settings → Pages** and set **Build and deployment
 → Source** to **GitHub Actions**. The workflow needs `pages: write` and
 `id-token: write` permissions to publish the build.
 
-The focus timer and progress tracking are implemented. In-app scheduled
-reminders and manual screen-time goals are planned next.
+Bottom navigation is available for Home, Schedule, Stats, and Settings. Stats
+shows focus progress; scheduled reminders and manual screen-time goals are
+still planned.
