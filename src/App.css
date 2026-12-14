@@ -354,7 +354,8 @@
 }
 
 .reminder-field,
-.screen-time-field {
+.screen-time-field,
+.settings-field {
   margin-top: 13px;
   display: flex;
   flex-direction: column;
@@ -365,7 +366,8 @@
 }
 
 .reminder-field input,
-.screen-time-field input {
+.screen-time-field input,
+.settings-field select {
   width: 100%;
   min-height: 48px;
   padding: 10px 12px;
@@ -380,6 +382,7 @@
 
 .reminder-field input:focus-visible,
 .screen-time-field input:focus-visible,
+.settings-field select:focus-visible,
 .day-option input:focus-visible,
 .reminder-item-actions button:focus-visible,
 .reminder-start-button:focus-visible,
@@ -609,6 +612,121 @@
 
 .stats-screen .progress-panel {
   margin-top: 25px;
+}
+
+.settings-card {
+  margin-top: 16px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.settings-card h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.settings-description {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.settings-form {
+  margin-top: 12px;
+}
+
+.settings-field select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 21px, calc(100% - 12px) 21px;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+}
+
+.settings-save-button {
+  min-height: 46px;
+  margin-top: 12px;
+  border-radius: 12px;
+}
+
+.reset-progress-button,
+.reset-cancel-button,
+.reset-confirm-button {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reset-progress-button {
+  width: 100%;
+  margin-top: 16px;
+  background: #fffefa;
+  color: #9c4a3e;
+}
+
+.reset-confirmation {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid #e8c9c1;
+  border-radius: 14px;
+  background: #fbf3ef;
+}
+
+.reset-confirmation h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.reset-confirmation p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.reset-confirmation-actions {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reset-cancel-button {
+  background: #fffefa;
+  color: var(--ink);
+}
+
+.reset-confirm-button {
+  border-color: #9c4a3e;
+  background: #9c4a3e;
+  color: #fffdf7;
+}
+
+.reset-progress-button:focus-visible,
+.reset-cancel-button:focus-visible,
+.reset-confirm-button:focus-visible {
+  outline: 3px solid #d5a35b;
+  outline-offset: 2px;
+}
+
+.settings-notice {
+  margin: 12px 0 0;
+  color: var(--green-dark);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .screen-time-panel {

@@ -4,6 +4,7 @@ import './App.css'
 const STORAGE_KEY = 'stillroom.timer.v1'
 const PROGRESS_STORAGE_KEY = 'stillroom.progress.v1'
 const SCREEN_TIME_STORAGE_KEY = 'stillroom.screen-time.v1'
+const SETTINGS_STORAGE_KEY = 'stillroom.settings.v1'
 const DEFAULT_MINUTES = 25
 const MIN_MINUTES = 5
 const MAX_MINUTES = 90
@@ -11,6 +12,10 @@ const MAX_DAILY_MINUTES = 24 * 60
 const MINUTE_MS = 60_000
 const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en', { weekday: 'short' })
 const REMINDERS_STORAGE_KEY = 'stillroom.reminders.v1'
+const SESSION_LENGTH_OPTIONS = Array.from(
+  { length: (MAX_MINUTES - MIN_MINUTES) / 5 + 1 },
+  (_, index) => MIN_MINUTES + index * 5,
+)
 const TABS = [
   { id: 'home', label: 'Home' },
   { id: 'schedule', label: 'Schedule' },
@@ -123,6 +128,36 @@ function readProgress() {
   return {
     progress: { days: {} },
     error: 'Your saved progress could not be read. New progress will start fresh.',
+  }
+}
+
+function readSettings() {
+  try {
+    const saved = window.localStorage.getItem(SETTINGS_STORAGE_KEY)
+    if (!saved) {
+      return {
+        settings: { defaultSessionMinutes: DEFAULT_MINUTES },
+        error: '',
+      }
+    }
+
+    const settings = JSON.parse(saved)
+    const valid =
+      settings &&
+      Number.isInteger(settings.defaultSessionMinutes) &&
+      SESSION_LENGTH_OPTIONS.includes(settings.defaultSessionMinutes)
+
+    if (valid) return { settings, error: '' }
+  } catch {
+    return {
+      settings: { defaultSessionMinutes: DEFAULT_MINUTES },
+      error: 'Your saved settings could not be read.',
+    }
+  }
+
+  return {
+    settings: { defaultSessionMinutes: DEFAULT_MINUTES },
+    error: 'Your saved settings could not be read.',
   }
 }
 
@@ -282,12 +317,12 @@ function SparkIcon({ className }) {
   )
 }
 
-function readTimer() {
+function readTimer(defaultMinutes = DEFAULT_MINUTES) {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY)
     if (!saved) {
       return {
-        timer: { durationMinutes: DEFAULT_MINUTES, elapsedMs: 0, startedAt: null },
+        timer: { durationMinutes: defaultMinutes, elapsedMs: 0, startedAt: null },
         error: '',
       }
     }
@@ -305,13 +340,13 @@ function readTimer() {
     if (valid) return { timer, error: '' }
   } catch {
     return {
-      timer: { durationMinutes: DEFAULT_MINUTES, elapsedMs: 0, startedAt: null },
+      timer: { durationMinutes: defaultMinutes, elapsedMs: 0, startedAt: null },
       error: 'Your saved timer could not be read. Starting a fresh timer.',
     }
   }
 
   return {
-    timer: { durationMinutes: DEFAULT_MINUTES, elapsedMs: 0, startedAt: null },
+    timer: { durationMinutes: defaultMinutes, elapsedMs: 0, startedAt: null },
     error: 'Your saved timer could not be read. Starting a fresh timer.',
   }
 }
@@ -324,11 +359,13 @@ function formatTime(milliseconds) {
 }
 
 function App() {
-  const [initial] = useState(readTimer)
+  const [initialSettings] = useState(readSettings)
+  const [initial] = useState(() => readTimer(initialSettings.settings.defaultSessionMinutes))
   const [initialProgress] = useState(readProgress)
   const [initialReminders] = useState(readReminders)
   const [initialScreenTime] = useState(readScreenTime)
   const [timer, setTimer] = useState(initial.timer)
+  const [settingsData, setSettingsData] = useState(initialSettings.settings)
   const [progressData, setProgressData] = useState(initialProgress.progress)
   const [reminders, setReminders] = useState(initialReminders.reminders)
   const [screenTimeData, setScreenTimeData] = useState(initialScreenTime.data)
@@ -336,8 +373,10 @@ function App() {
   const [progressError, setProgressError] = useState(initialProgress.error)
   const [reminderError, setReminderError] = useState(initialReminders.error)
   const [screenTimeError, setScreenTimeError] = useState(initialScreenTime.error)
+  const [settingsError, setSettingsError] = useState(initialSettings.error)
   const [reminderFormError, setReminderFormError] = useState('')
   const [screenTimeFormError, setScreenTimeFormError] = useState('')
+  const [settingsNotice, setSettingsNotice] = useState('')
   const [now, setNow] = useState(Date.now)
   const [reminderNow, setReminderNow] = useState(Date.now)
   const today = new Date(reminderNow)
@@ -356,6 +395,10 @@ function App() {
     dateKey: todayKey,
     value: initialScreenTime.data.days[todayKey]?.toString() ?? '',
   }))
+  const [defaultSessionInput, setDefaultSessionInput] = useState(
+    initialSettings.settings.defaultSessionMinutes.toString(),
+  )
+  const [showResetConfirmation, setShowResetConfirmation] = useState(false)
 
   const durationMs = timer.durationMinutes * MINUTE_MS
   const elapsedMs = Math.min(
@@ -416,9 +459,65 @@ function App() {
     try {
       window.localStorage.setItem(SCREEN_TIME_STORAGE_KEY, JSON.stringify(nextData))
       setScreenTimeError('')
+      return true
     } catch {
       setScreenTimeError('Your screen-time changes could not be saved on this device.')
+      return false
     }
+  }
+
+  function saveSettings(nextSettings) {
+    setSettingsData(nextSettings)
+    try {
+      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(nextSettings))
+      setSettingsError('')
+      return true
+    } catch {
+      setSettingsError('Your settings could not be saved on this device.')
+      return false
+    }
+  }
+
+  function handleDefaultSessionSubmit(event) {
+    event.preventDefault()
+    const defaultSessionMinutes = Number(defaultSessionInput)
+
+    if (!SESSION_LENGTH_OPTIONS.includes(defaultSessionMinutes)) {
+      setSettingsError('Choose a session length between 5 and 90 minutes.')
+      return
+    }
+
+    const settingsSaved = saveSettings({ ...settingsData, defaultSessionMinutes })
+    if (!timer.startedAt && timer.elapsedMs === 0) {
+      saveTimer({ ...timer, durationMinutes: defaultSessionMinutes })
+    }
+    setSettingsNotice(
+      settingsSaved
+        ? 'Default session length saved.'
+        : 'The setting changed for this visit but could not be saved.',
+    )
+  }
+
+  function confirmProgressReset() {
+    const nextProgress = { days: {} }
+    setProgressData(nextProgress)
+    let progressSaved = false
+    try {
+      window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(nextProgress))
+      setProgressError('')
+      progressSaved = true
+    } catch {
+      setProgressError('Your focus progress could not be reset on this device.')
+    }
+
+    setDailyScreenTimeForm({ dateKey: todayKey, value: '' })
+    const screenTimeSaved = saveScreenTime({ ...screenTimeData, days: {} })
+    setShowResetConfirmation(false)
+    setSettingsNotice(
+      progressSaved && screenTimeSaved
+        ? 'Your focus and screen-time history has been reset.'
+        : 'Some progress could not be reset on this device. See the error message.',
+    )
   }
 
   function handleGoalSubmit(event) {
@@ -524,6 +623,9 @@ function App() {
   function startTimer() {
     saveTimer({
       ...timer,
+      durationMinutes: isComplete
+        ? settingsData.defaultSessionMinutes
+        : timer.durationMinutes,
       elapsedMs: isComplete ? 0 : timer.elapsedMs,
       startedAt: Date.now(),
     })
@@ -540,7 +642,12 @@ function App() {
   }
 
   function resetTimer() {
-    saveTimer({ ...timer, elapsedMs: 0, startedAt: null })
+    saveTimer({
+      ...timer,
+      durationMinutes: settingsData.defaultSessionMinutes,
+      elapsedMs: 0,
+      startedAt: null,
+    })
     setNow(Date.now())
   }
 
@@ -958,23 +1065,91 @@ function App() {
       )}
 
       {activeTab === 'settings' && (
-        <section className="secondary-screen" aria-labelledby="settings-title">
+        <section className="secondary-screen settings-screen" aria-labelledby="settings-title">
           <p className="eyebrow">MAKE IT YOURS</p>
           <h1 id="settings-title">Settings</h1>
-          <div className="placeholder-card">
-            <span className="placeholder-mark">
-              <SparkIcon className="placeholder-spark" />
-            </span>
-            <h2>More ways to make it yours</h2>
-            <p>More ways to make it yours will be available here in future updates.</p>
-          </div>
+          <section className="settings-card" aria-labelledby="session-settings-title">
+            <h2 id="session-settings-title">Default session length</h2>
+            <p className="settings-description">
+              New sessions use this length. Changing it won’t interrupt a session in progress.
+            </p>
+            <form className="settings-form" onSubmit={handleDefaultSessionSubmit}>
+              <label className="settings-field">
+                <span>Focus minutes</span>
+                <select
+                  value={defaultSessionInput}
+                  onChange={(event) => {
+                    setDefaultSessionInput(event.target.value)
+                    setSettingsNotice('')
+                  }}
+                >
+                  {SESSION_LENGTH_OPTIONS.map((minutes) => (
+                    <option key={minutes} value={minutes}>{minutes} minutes</option>
+                  ))}
+                </select>
+              </label>
+              <button className="primary-button settings-save-button" type="submit">
+                Save default
+              </button>
+            </form>
+          </section>
+
+          <section className="settings-card reset-progress-card" aria-labelledby="reset-progress-title">
+            <h2 id="reset-progress-title">Reset progress</h2>
+            <p className="settings-description">
+              Clear your focus history, streak, XP, and manually logged screen-time history.
+            </p>
+            {!showResetConfirmation ? (
+              <button
+                className="reset-progress-button"
+                type="button"
+                onClick={() => {
+                  setSettingsNotice('')
+                  setShowResetConfirmation(true)
+                }}
+              >
+                Reset progress
+              </button>
+            ) : (
+              <div className="reset-confirmation" role="group" aria-labelledby="confirm-reset-title">
+                <h3 id="confirm-reset-title">Are you sure?</h3>
+                <p>
+                  This can’t be undone. Your screen-time goal, default session length, timer, and
+                  reminders will stay.
+                </p>
+                <div className="reset-confirmation-actions">
+                  <button
+                    className="reset-cancel-button"
+                    type="button"
+                    onClick={() => setShowResetConfirmation(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="reset-confirm-button"
+                    type="button"
+                    onClick={confirmProgressReset}
+                  >
+                    Yes, reset progress
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+          {settingsNotice && (
+            <p className="settings-notice" role="status">{settingsNotice}</p>
+          )}
+          {settingsError && (
+            <p className="form-error" role="alert">{settingsError}</p>
+          )}
         </section>
       )}
 
       {(storageError ||
         progressError ||
         (reminderError && activeTab !== 'schedule') ||
-        (screenTimeError && activeTab !== 'stats')) && (
+        (screenTimeError && activeTab !== 'stats') ||
+        (settingsError && activeTab !== 'settings')) && (
         <div className="app-errors" role="status">
           {storageError && <p className="storage-message">{storageError}</p>}
           {progressError && <p className="storage-message">{progressError}</p>}
@@ -983,6 +1158,9 @@ function App() {
           )}
           {screenTimeError && activeTab !== 'stats' && (
             <p className="storage-message">{screenTimeError}</p>
+          )}
+          {settingsError && activeTab !== 'settings' && (
+            <p className="storage-message">{settingsError}</p>
           )}
         </div>
       )}

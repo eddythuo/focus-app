@@ -56,4 +56,5 @@ In the repository, open **Settings → Pages** and set **Build and deployment
 Bottom navigation is available for Home, Schedule, Stats, and Settings. Stats
 shows focus progress and lets you set a daily screen-time goal and manually
 log your daily total. Stillroom does not track device screen time
-automatically.
+automatically. Settings lets you choose the default session length and reset
+focus and manually logged screen-time history after confirmation.
